@@ -5,3 +5,9 @@ The Thompson Construction is an algorithm to convert regular expressions into NF
 ## Basic idea of the algorithm
 
 ## Implementation in Rust
+
+# Glushkov Construction
+
+## Basic idea of the algorithm
+
+## Implementation in Rust
