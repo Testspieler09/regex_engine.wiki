@@ -1,3 +1,3 @@
 # Powerset Construction
 
-# Glushkov construction
+# Example of the powerset construction
