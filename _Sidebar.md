@@ -9,10 +9,10 @@
 
 ## Technical Details
 
-### [NFA and DFA explaination](https://github.com/Testspieler09/regex_engine/wiki/Automaton-explained-(DFA-and-NFA))
+### [NFA and DFA explanation](https://github.com/Testspieler09/regex_engine/wiki/Automaton-explained-(DFA-and-NFA))
 ---
 ### [Regex to NFA](https://github.com/Testspieler09/regex_engine/wiki/Regex-to-NFA-conversions)
-#### [Thompson Construction](https://github.com/Testspieler09/regex_engine/wiki/Converting-NFA-to-DFA#powerset-construction)
-#### [Glushkov Construction](https://github.com/Testspieler09/regex_engine/wiki/Converting-NFA-to-DFA#glushkov-construction)
+#### [Thompson Construction](https://github.com/Testspieler09/regex_engine/wiki/Regex-to-NFA-conversions#thompson-construction)
+#### [Glushkov Construction](https://github.com/Testspieler09/regex_engine/wiki/Regex-to-NFA-conversions#glushkov-construction)
 ---
 ### [NFA to DFA](https://github.com/Testspieler09/regex_engine/wiki/Converting-NFA-to-DFA)
