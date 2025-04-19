@@ -11,6 +11,8 @@ The Thompson Construction constructs a NFA from a Regex by utilising some simple
 1. Creating an NFA from a Concatenation expression `.`
 1. Creating an NFA from a Kleene star expression `*`
 
+Because of the way the rules work, the final NFA and every NFA that is created, on the way, have **always only one accepting state**.
+
 ***
 
 To visualise these rules further:
