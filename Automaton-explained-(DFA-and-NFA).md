@@ -1,6 +1,6 @@
 # DFA
 
-A **D**eterministic **F**inite **A**utomaton (or DFA for short) is a automaton, that can check if words are part of a language by accepting them. They are formally defined as a 5-tuple.
+A **D**eterministic **F**inite **A**utomaton (or DFA for short) is an automaton, that can check if words are part of a language by accepting them. They are formally defined as a 5-tuple.
 
 $$
 \begin{aligned}
@@ -22,3 +22,32 @@ The end state:
 State transitions:
 
 # NFA
+
+A **N**ondeterministic **F**inite **A**utomaton (or NFA for short) is also an automaton, that can check if words are part of a language by accepting them. They are formally defined as a 5-tuple.
+
+$$
+\begin{aligned}
+&D = (Q, \Sigma, \delta, q\_{0}, F) \\
+&Q\enspace ..\enspace States \\
+&\Sigma\enspace ..\enspace (Input)\enspace Alphabet\\
+&\delta\enspace ..\enspace State\enspace transitions\\
+&q\_{0}..\enspace Start\enspace state\\
+&F\enspace ..\enspace Accepting\enspace states
+\end{aligned}
+$$
+> [!IMPORTANT]
+> The difference between a DFA and a NFA is that a NFA supports three kinds of transitions:
+>
+> `Deterministic transitions`: From a given state and a specific input character, there is exactly one possible next state
+>
+> `Nondeterministic transitions`: From a given state and a specific input character, there can be multiple possible next states
+>
+> $\epsilon$ transitions: These are spontaneous transitions that do not require an input character to transition to another state
+
+The NFA can also be displayed in a visual manner. Therefore we have these symbols:
+
+The start state:
+
+The end state:
+
+State transitions:
