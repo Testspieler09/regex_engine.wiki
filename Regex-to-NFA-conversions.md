@@ -60,14 +60,14 @@ A Kleene star gets evaluated to:
 
 ## Implementation in Rust
 
-Before explaining the implementation of the main function 
+Before explaining the implementation of the main function
 ```rust
 fn thompson_construction(normalised_regex: &str) -> NFA {
 ```
 I first want to go over how the rules are implemented by explaining the code for the Kleene star.
 
-The following code snippet is the current implementation (as of 23.04.2025) of the Kleene star rule. 
-It gets passed a reference to the NFA that we are supposed to apply the rule to. 
+The following code snippet is the current implementation (as of 23.04.2025) of the Kleene star rule.
+It gets passed a reference to the NFA that we are supposed to apply the rule to.
 After the function applied the rule it will return the new NFA with always **one** finite state.
 ```rust
 fn apply_kleene_star(last_nfa: &NFA) -> NFA {
@@ -77,7 +77,7 @@ fn apply_kleene_star(last_nfa: &NFA) -> NFA {
     // Set the index of the new accepting state to the highest index of the old NFA + 2
     // The 2 derives from the fact that we have a new start and end state
     // ===
-    // HACK: I get the amount of states / highest index of the last NFA by getting the index 
+    // HACK: I get the amount of states / highest index of the last NFA by getting the index
     // of the accepting state as the Thompson construction will always produce a NFA where the
     // accepting / finite state is the one with the highest index
     let new_accepting = last_nfa.accepting_state + 2;
@@ -116,10 +116,10 @@ fn apply_kleene_star(last_nfa: &NFA) -> NFA {
 ```
 ***
 
-Now let us take a look at the implementation of the `fn thompson_construction(normalised_regex: &str) -> NFA` function itself. My implementation uses two Vectors for tracking the operators (e.g. `.`, `|`, `*`, `(`, `)`) and the created NFAs. These will be concatenated during the function run based on the `concat_flag`. Therefore we initialise them in the function as follows. 
+Now let us take a look at the implementation of the `fn thompson_construction(normalised_regex: &str) -> NFA` function itself. My implementation uses two Vectors for tracking the operators (e.g. `.`, `|`, `*`, `(`, `)`) and the created NFAs. These will be concatenated during the function run based on the `concat_flag`. Therefore, we initialise them in the function as follows.
 
 > [!NOTE]
-> The function will get a normalised Regex as an input.
+> The function will get a normalized Regex as an input.
 > This means that the Regex only contains these special characters: `|`, `*`, `(`, `)`, `\`
 > The function does not check if it got a valid Regex or if it is normalised, as this is done by the DFA implementation
 
@@ -128,6 +128,18 @@ let mut operators: Vec<char> = Vec::new();
 let mut nfa_stack: Vec<NFA> = Vec::new();
 let mut concat_flag = false;
 ```
+
+Now we can take a look at the main for-loop. It will iterate over the `normalised_regex` and apply the rules based on the presented characters.
+
+An alphanumeric character will get converted into a basic NFA and pushed onto the `nfa_stack`.
+
+A `(` will introduce a new subexpression, therefore we push the `(` onto the `operators` vector.
+
+A `)` marks the end of a subexpression. Therefore, the function will evaluate all the NFAs of the subexpression into one NFA. This is done by utilising the `apply_operators` function, which we look at later on.
+
+A `*` will get applied to the last NFA directly, as it (the last NFA) can only be applied to a single character or a group. A group will be already converted into one NFA because it must be within parentheses.
+
+A `|` will union two subexpressions, therefore it will get pushed onto the `operators` vector.
 
 ```rust
 for symbol in normalised_regex.chars() {
@@ -169,13 +181,16 @@ for symbol in normalised_regex.chars() {
     }
 }
 ```
+
+One of the last steps is to concatenate the remaining NFAs on the `nfa_stack` by applying the operations saved on the operators 'stack'.
+
 ```rust
 while let Some(op) = operators.pop() {
     apply_operator(&mut nfa_stack, op);
 }
 ```
 
-The function `apply_operator` is defined as follows
+The function `apply_operator` is defined as follows:
 ```rust
 fn apply_operator(nfa_stack: &mut Vec<NFA>, operator: char) {
     match operator {
