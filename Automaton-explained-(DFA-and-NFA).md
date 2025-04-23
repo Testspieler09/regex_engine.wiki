@@ -23,6 +23,93 @@ State transitions:
 
 ## Implementation
 
+The DFA is defined as a public struct in `dfa.rs`. The reason for it being public is that the Regex struct is a wrapper for it (and therefore uses it).
+
+```rust
+pub struct DFA {
+    transitions: HashMap<(u32, Option<char>), u32>,
+    accepting_states: HashSet<u32>,
+}
+```
+
+The DFA has the following implementation:
+```rust
+impl DFA {
+    // This constructor creates a DFA from a regex passed as a string
+    // Currently it only uses the Thompson construction, but later on it will 
+    // get a additional parameter to test the Glushkov construction as well
+    pub fn new(regex: &str) -> Self {
+        if !is_valid_regex(regex) {
+            panic!("{} is not a valid regular expression!", regex);
+        }
+
+        let normalised_regex = normalise_regex(&regex);
+        let regex_nfa: NFA = thompson_construction(&normalised_regex);
+        let regex_dfa = nfa_to_dfa(&regex_nfa);
+        optimise_dfa(&regex_dfa)
+    }
+
+    pub fn process(&self, input: &str) -> bool {
+        let mut current_state = 0;
+        for c in input.chars() {
+            if let Some(&next_state) = self.transitions.get(&(current_state, Some(c))) {
+                current_state = next_state;
+            } else {
+                return false;
+            }
+        }
+        self.accepting_states.contains(&current_state)
+    }
+
+    pub fn find_first_match<'a>(&self, text: &'a str) -> Option<&'a str> {
+        for start_pos in 0..text.len() {
+            let mut current_state = 0;
+            let mut match_start = None;
+
+            for (i, c) in text.chars().enumerate().skip(start_pos) {
+                if let Some(&next_state) = self.transitions.get(&(current_state, Some(c))) {
+                    current_state = next_state;
+                    match_start = match_start.or(Some(i));
+
+                    if self.accepting_states.contains(&current_state) {
+                        return Some(&text[match_start.unwrap()..=i]);
+                    }
+                } else {
+                    break;
+                }
+            }
+        }
+
+        None
+    }
+
+    // This function returns the shortest non-overlapping matches but this may change in future commits
+    pub fn find_all_matches<'a>(&self, input: &'a str) -> Vec<&'a str> {
+        let mut matches: Vec<&str> = Vec::new();
+
+        for start_pos in 0..input.len() {
+            let mut current_state = 0;
+            let mut match_start: Option<usize> = None;
+
+            for (i, c) in input.chars().enumerate().skip(start_pos) {
+                if let Some(&next_state) = self.transitions.get(&(current_state, Some(c))) {
+                    current_state = next_state;
+                    match_start = match_start.or(Some(start_pos + i));
+
+                    if self.accepting_states.contains(&current_state) {
+                        matches.push(&input[start_pos..=i]);
+                        break;
+                    }
+                } else {
+                    break;
+                }
+            }
+        }
+        matches
+    }
+}
+```
+
 # NFA
 
 A **N**ondeterministic **F**inite **A**utomaton (or NFA for short) is also an automaton, that can check if words are part of a language by accepting them. They are formally defined as a 5-tuple.
@@ -46,19 +133,14 @@ $$
 >
 > $\epsilon$ transitions: These are spontaneous transitions that do not require an input character to transition to another state
 
-The NFA can also be displayed in a visual manner. Therefore we have these symbols:
-
-The start state:
-
-The end state:
-
-State transitions:
+The NFA can also be displayed in a visual manner. The symbols are the same as when working with a DFA.
 
 ## Implementation
 
 The NFA is currently (as of 23.04.2025) defined as a struct with no further implementation.
 > [!NOTE]
 > I define the finite state as an integer here, as the Thompson construction only creates NFAs with one
+>
 > The start state will always be 0, therefore we can define a NFA from only transitions and one finite state
 ```rust
 struct NFA {
