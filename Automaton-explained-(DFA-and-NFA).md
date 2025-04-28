@@ -62,9 +62,12 @@ impl DFA {
     }
 
     pub fn find_first_match<'a>(&self, text: &'a str) -> Option<&'a str> {
-        for start_pos in 0..text.len() {
+        let mut start_pos = 0;
+        while start_pos < text.len() {
             let mut current_state = 0;
             let mut match_start = None;
+            let mut match_end = None;
+            let mut found_match = false;
 
             for (i, c) in text.chars().enumerate().skip(start_pos) {
                 if let Some(&next_state) = self.transitions.get(&(current_state, Some(c))) {
@@ -72,39 +75,64 @@ impl DFA {
                     match_start = match_start.or(Some(i));
 
                     if self.accepting_states.contains(&current_state) {
-                        return Some(&text[match_start.unwrap()..=i]);
+                        found_match = true;
+                        match_end = Some(i)
                     }
-                } else {
-                    break;
-                }
-            }
-        }
 
-        None
-    }
-
-    // This function returns the shortest non-overlapping matches but this may change in future commits
-    pub fn find_all_matches<'a>(&self, input: &'a str) -> Vec<&'a str> {
-        let mut matches: Vec<&str> = Vec::new();
-
-        for start_pos in 0..input.len() {
-            let mut current_state = 0;
-            let mut match_start: Option<usize> = None;
-
-            for (i, c) in input.chars().enumerate().skip(start_pos) {
-                if let Some(&next_state) = self.transitions.get(&(current_state, Some(c))) {
-                    current_state = next_state;
-                    match_start = match_start.or(Some(start_pos + i));
-
-                    if self.accepting_states.contains(&current_state) {
-                        matches.push(&input[start_pos..=i]);
+                    if i == text.len() - 1 && found_match {
                         break;
                     }
                 } else {
                     break;
                 }
             }
+
+            if let (Some(start), Some(end)) = (match_start, match_end) {
+                return Some(&text[start..=end]);
+            } else {
+                start_pos += 1;
+            }
         }
+
+        None
+    }
+
+    pub fn find_all_matches<'a>(&self, input: &'a str) -> Vec<&'a str> {
+        let mut matches: Vec<&str> = Vec::new();
+
+        let mut start_pos = 0;
+        while start_pos < input.len() {
+            let mut current_state = 0;
+            let mut match_start: Option<usize> = None;
+            let mut match_end: Option<usize> = None;
+            let mut found_match = false;
+
+            for (i, c) in input.chars().enumerate().skip(start_pos) {
+                if let Some(&next_state) = self.transitions.get(&(current_state, Some(c))) {
+                    current_state = next_state;
+                    match_start = match_start.or(Some(start_pos));
+
+                    if self.accepting_states.contains(&current_state) {
+                        match_end = Some(i);
+                        found_match = true;
+                    }
+
+                    if i == input.len() - 1 && found_match {
+                        break;
+                    }
+                } else {
+                    break;
+                }
+            }
+
+            if let (Some(start), Some(end)) = (match_start, match_end) {
+                matches.push(&input[start..=end]);
+                start_pos = end;
+            } else {
+                start_pos += 1;
+            }
+        }
+
         matches
     }
 }
