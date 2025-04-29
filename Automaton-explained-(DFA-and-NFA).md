@@ -15,11 +15,23 @@ $$
 
 The DFA can also be displayed in a visual manner. Therefore we have these symbols:
 
-The start state:
+The start state [arrow pointing onto a circle / state]:
 
-The end state:
+<div align=center>
+<img width="176" alt="image" src="https://github.com/user-attachments/assets/d224f1e1-fd1d-4fcb-ab79-7f08cb81ea2c" />
+</div><br>
 
-State transitions:
+The end / finite state(s) [a state with a double line as a border]:
+
+<div align=center>
+<img width="101" alt="image" src="https://github.com/user-attachments/assets/f6af78fd-5a6c-4736-98c5-e335c9c5ad40" />
+</div><br>
+
+State transitions [arrow with the letter from the alphabet that is used to transition to the next state]:
+
+<div align=center>
+<img width="217" alt="image" src="https://github.com/user-attachments/assets/ba28bdc6-d7cc-4edc-9ce1-58db3ebbf098" />
+</div><br>
 
 ## Implementation
 
