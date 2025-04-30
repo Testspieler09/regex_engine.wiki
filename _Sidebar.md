@@ -16,3 +16,5 @@
 #### [Glushkov Construction](https://github.com/Testspieler09/regex_engine/wiki/Regex-to-NFA-conversions#glushkov-construction)
 ---
 ### [NFA to DFA](https://github.com/Testspieler09/regex_engine/wiki/Converting-NFA-to-DFA)
+---
+### [DFA minimisation / optimisation](https://github.com/Testspieler09/regex_engine/wiki/Optimization---Minimization-of-Deterministic-Finite-Automata-(DFA))
