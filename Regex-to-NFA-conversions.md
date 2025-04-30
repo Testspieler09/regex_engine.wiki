@@ -116,7 +116,7 @@ fn apply_kleene_star(last_nfa: &NFA) -> NFA {
 ```
 ***
 
-Now let us take a look at the implementation of the `fn thompson_construction(normalised_regex: &str) -> NFA` function itself. My implementation uses two Vectors for tracking the operators (e.g. `.`, `|`, `*`, `(`, `)`) and the created NFAs. These will be concatenated during the function run based on the `concat_flag`. Therefore, we initialise them in the function as follows.
+Now let us take a look at the implementation of the `fn thompson_construction(normalised_regex: &str) -> NFA` function itself. My implementation uses two Vectors for tracking the operators (e.g. `.`, `|`, `*`, `(`, `)`) and the created NFAs. These will be concatenated during the function run based on the `concat_flag`. Lastly we need an `escape_sequence` flag for checking if we want some character with a meaning as a transition character. Therefore, we initialise them in the function as follows.
 
 > [!NOTE]
 > The function will get a normalized Regex as an input.
@@ -127,6 +127,7 @@ Now let us take a look at the implementation of the `fn thompson_construction(no
 let mut operators: Vec<char> = Vec::new();
 let mut nfa_stack: Vec<NFA> = Vec::new();
 let mut concat_flag = false;
+let mut escape_sequence = false;
 ```
 
 Now we can take a look at the main for-loop. It will iterate over the `normalised_regex` and apply the rules based on the presented characters.
@@ -143,8 +144,20 @@ A `|` will union two subexpressions, therefore it will get pushed onto the `oper
 
 ```rust
 for symbol in normalised_regex.chars() {
+    if escape_sequence {
+        if concat_flag {
+            operators.push('.');
+        }
+        nfa_stack.push(create_basic_nfa(&symbol));
+        concat_flag = true;
+        escape_sequence = false;
+        continue;
+    }
     match symbol {
         '(' => {
+            if concat_flag {
+                operators.push('.');
+            }
             operators.push('(');
             concat_flag = false;
         }
@@ -170,6 +183,9 @@ for symbol in normalised_regex.chars() {
         '|' => {
             operators.push('|');
             concat_flag = false;
+        }
+        '\\' => {
+            escape_sequence = true;
         }
         _ => {
             if concat_flag {
