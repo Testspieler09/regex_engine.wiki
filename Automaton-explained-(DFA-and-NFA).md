@@ -35,64 +35,82 @@ State transitions [arrow with the letter from the alphabet that is used to trans
 
 ## Implementation
 
-The DFA is defined as a public struct in `dfa.rs`. The reason for it being public is that the Regex struct is a wrapper for it (and therefore uses it).
+The DFA is defined as a trait in `lib.rs`.
+As there are two construction implementations, we have two structs that implement the `Dfa` trait.
+Both representations only have a different `new` implementation and therefore need seperate struct definitions.
+
+> [!NOTE]
+> The Dfa implementations have the convention that the start state will always be 0
 
 ```rust
-pub struct DFA {
-    transitions: HashMap<(u32, Option<char>), u32>,
+pub struct ThompsonDfa {
+    transitions: HashMap<(u32, char), u32>,
+    accepting_states: HashSet<u32>,
+}
+
+pub struct GlushkovDfa {
+    transitions: HashMap<(u32, char), u32>,
     accepting_states: HashSet<u32>,
 }
 ```
 
-The DFA has the following implementation:
+The DFA has the following trait definition:
 ```rust
-impl DFA {
-    // This constructor creates a DFA from a regex passed as a string
-    // Currently it only uses the Thompson construction, but later on it will 
-    // get a additional parameter to test the Glushkov construction as well
-    pub fn new(regex: &str) -> Self {
-        if !is_valid_regex(regex) {
-            panic!("{} is not a valid regular expression!", regex);
-        }
-
-        let normalised_regex = normalise_regex(&regex);
-        let regex_nfa: NFA = thompson_construction(&normalised_regex);
-        let regex_dfa = nfa_to_dfa(&regex_nfa);
-        optimise_dfa(&regex_dfa)
+trait Dfa {
+    fn new(regex: &str) -> Result<Self, String>
+    where
+        Self: std::marker::Sized;
+    fn get_transitions(&self) -> &HashMap<(u32, char), u32>;
+    fn get_accepting_states(&self) -> &HashSet<u32>;
+    fn get_transitions_mut(&mut self) -> &mut HashMap<(u32, char), u32>;
+    fn get_accepting_states_mut(&mut self) -> &mut HashSet<u32>;
+    fn optimise_dfa(&mut self) {
+        ...
     }
 
-    pub fn process(&self, input: &str) -> bool {
+    /// Determines if the given input string exactly matches the regex pattern.
+    ///
+    /// This function processes the input as though it is surrounded by start (`^`) and
+    /// end (`$`) position anchors, ensuring that the entire input must conform to the pattern.
+    ///
+    /// # Parameters
+    ///
+    /// - `input`: A string slice representing the text to be checked against the regex.
+    ///
+    /// # Returns
+    ///
+    /// Returns `true` if the entire input string matches the regex pattern exactly,
+    /// considering implicit start and end anchors.
+    ///
+    /// e.g., for the regex pattern "(a|b)*", the function checks if the input matches
+    /// the pattern from start to finish, equivalent to "^(a|b)*$".
+    ///
+    fn process(&self, input: &str) -> bool {
         let mut current_state = 0;
         for c in input.chars() {
-            if let Some(&next_state) = self.transitions.get(&(current_state, Some(c))) {
+            if let Some(&next_state) = self.get_transitions().get(&(current_state, c)) {
                 current_state = next_state;
             } else {
                 return false;
             }
         }
-        self.accepting_states.contains(&current_state)
+        self.get_accepting_states().contains(&current_state)
     }
 
-    pub fn find_first_match<'a>(&self, text: &'a str) -> Option<&'a str> {
+    fn find_first_match<'a>(&self, text: &'a str) -> Option<&'a str> {
         let mut start_pos = 0;
         while start_pos < text.len() {
             let mut current_state = 0;
             let mut match_start = None;
             let mut match_end = None;
-            let mut found_match = false;
 
             for (i, c) in text.chars().enumerate().skip(start_pos) {
-                if let Some(&next_state) = self.transitions.get(&(current_state, Some(c))) {
+                if let Some(&next_state) = self.get_transitions().get(&(current_state, c)) {
                     current_state = next_state;
                     match_start = match_start.or(Some(i));
 
-                    if self.accepting_states.contains(&current_state) {
-                        found_match = true;
+                    if self.get_accepting_states().contains(&current_state) {
                         match_end = Some(i)
-                    }
-
-                    if i == text.len() - 1 && found_match {
-                        break;
                     }
                 } else {
                     break;
@@ -109,7 +127,7 @@ impl DFA {
         None
     }
 
-    pub fn find_all_matches<'a>(&self, input: &'a str) -> Vec<&'a str> {
+    fn find_all_matches<'a>(&self, input: &'a str) -> Vec<&'a str> {
         let mut matches: Vec<&str> = Vec::new();
 
         let mut start_pos = 0;
@@ -117,20 +135,14 @@ impl DFA {
             let mut current_state = 0;
             let mut match_start: Option<usize> = None;
             let mut match_end: Option<usize> = None;
-            let mut found_match = false;
 
             for (i, c) in input.chars().enumerate().skip(start_pos) {
-                if let Some(&next_state) = self.transitions.get(&(current_state, Some(c))) {
+                if let Some(&next_state) = self.get_transitions().get(&(current_state, c)) {
                     current_state = next_state;
                     match_start = match_start.or(Some(start_pos));
 
-                    if self.accepting_states.contains(&current_state) {
+                    if self.get_accepting_states().contains(&current_state) {
                         match_end = Some(i);
-                        found_match = true;
-                    }
-
-                    if i == input.len() - 1 && found_match {
-                        break;
                     }
                 } else {
                     break;
@@ -139,7 +151,7 @@ impl DFA {
 
             if let (Some(start), Some(end)) = (match_start, match_end) {
                 matches.push(&input[start..=end]);
-                start_pos = end;
+                start_pos = end + 1;
             } else {
                 start_pos += 1;
             }
@@ -152,7 +164,8 @@ impl DFA {
 
 # NFA
 
-A **N**ondeterministic **F**inite **A**utomaton (or NFA for short) is also an automaton, that can check if words are part of a language by accepting them. They are formally defined as a 5-tuple.
+A **N**ondeterministic **F**inite **A**utomaton (or NFA for short) is also an automaton that can check if words are part of a language by accepting them.
+They are formally defined as a 5-tuple.
 
 $$
 \begin{aligned}
@@ -165,7 +178,7 @@ $$
 \end{aligned}
 $$
 > [!IMPORTANT]
-> The difference between a DFA and a NFA is that a NFA supports three kinds of transitions:
+> The difference between a DFA and an NFA is that an NFA supports three kinds of transitions:
 >
 > `Deterministic transitions`: From a given state and a specific input character, there is exactly one possible next state
 >
@@ -177,14 +190,33 @@ The NFA can also be displayed in a visual manner. The symbols are the same as wh
 
 ## Implementation
 
-The NFA is currently (as of 23.04.2025) defined as a struct with no further implementation.
+The NFA is defined as a struct with no further implementation.
+
+### Thompson
+
 > [!NOTE]
 > I define the finite state as an integer here, as the Thompson construction only creates NFAs with one
 >
-> The start state will always be 0, therefore we can define a NFA from only transitions and one finite state
+> The start state will always be 0, therefore we can define an NFA from only transitions and one finite state
 ```rust
 struct NFA {
     transitions: HashMap<(u32, Option<char>), Vec<u32>>,
     accepting_state: u32,
+}
+```
+
+### Glushkov
+
+> [!NOTE]
+> The Glushkov construction can have multiple finite states, therefore we need to use a `HashSet<u32>` here.
+>
+> The start state will in this case always be the `length(regex_string) + 1`.
+> This is due to the fact that each symbol will be a state and the Glushkov construction will add a virtual state.
+>
+> By my convention, I do not want to shift all state indices by 1, so the start state has the highest scalar.
+```rust
+struct NFA {
+    transitions: HashMap<(u32, Option<char>), Vec<u32>>,
+    accepting_state: HashSet<u32>,
 }
 ```
