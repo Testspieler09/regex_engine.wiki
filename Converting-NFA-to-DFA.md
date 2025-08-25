@@ -24,7 +24,7 @@ Organize all state mappings and transitions into DFA representation, with clearl
 
 # Example of the powerset construction
 
-Now let's take a look at an example. We want to convert the following DFA to a NFA by using the powerset construction.
+Now let's take a look at an example. We want to convert the following DFA to an NFA by using the powerset construction.
 
 <div align=center>
 
@@ -62,6 +62,8 @@ Then we can visualise the DFA as follows:
 </div>
 
 # Rust implementation
+
+## Thompson Construction
 
 Now we can take a look at the code that implements this in Rust.
 
@@ -176,3 +178,165 @@ fn nfa_to_dfa(nfa: &NFA) -> DFA {
 ```
 
 By taking this approach we build the DFA step by step.
+
+## Glushkov Construction
+
+In the Glushkov Construction, we convert an NFA to a DFA without using epsilon transitions. This approach uniquely identifies states through reachable non-epsilon transitions and builds the deterministic automaton accordingly.
+
+### Conversion Algorithm
+
+The conversion begins by identifying the states, collecting reachable states with actual symbol transitions, and mapping them into DFA states. This process also involves ensuring that the resulting DFA has a normalized start state (typically state 0).
+
+The implementation begins by creating a DFA from an NFA:
+
+```rust
+fn nfa_to_dfa(nfa: Nfa) -> GlushkovDfa {
+    let mut dfa_transitions = HashMap::new();
+    let mut dfa_accepting_states = HashSet::new();
+    let mut state_sets_to_dfa_state: HashMap<BTreeSet<u32>, u32> = HashMap::new();
+    let mut queue = VecDeque::new();
+    let mut next_dfa_state = 0u32;
+
+    // Get alphabet from NFA
+    let alphabet: HashSet<char> = nfa.transitions.keys().map(|(_, ch)| *ch).collect();
+
+    // Find start state (highest numbered state in NFA)
+    let mut all_nfa_states = HashSet::new();
+
+    for &(from_state, _) in nfa.transitions.keys() {
+        all_nfa_states.insert(from_state);
+    }
+    for target_states in nfa.transitions.values() {
+        for &to_state in target_states {
+            all_nfa_states.insert(to_state);
+        }
+    }
+    for &accepting_state in &nfa.accepting_states {
+        all_nfa_states.insert(accepting_state);
+    }
+
+    let start_state = all_nfa_states.iter().max().copied().unwrap_or(0);
+
+    let start_set: BTreeSet<u32> = {
+        let mut set = BTreeSet::new();
+        set.insert(start_state);
+        set
+    };
+
+    state_sets_to_dfa_state.insert(start_set.clone(), next_dfa_state);
+    queue.push_back(start_set);
+    next_dfa_state += 1;
+
+    while let Some(current_set) = queue.pop_front() {
+        let current_dfa_state = state_sets_to_dfa_state[&current_set];
+
+        // Check if this DFA state should be accepting
+        if current_set.iter().any(|&s| nfa.accepting_states.contains(&s)) {
+            dfa_accepting_states.insert(current_dfa_state);
+        }
+
+        // For each symbol in alphabet
+        for &symbol in &alphabet {
+            let mut next_set = BTreeSet::new();
+
+            // Collect all states reachable via this symbol
+            for &state in &current_set {
+                if let Some(targets) = nfa.transitions.get(&(state, symbol)) {
+                    next_set.extend(targets);
+                }
+            }
+
+            if !next_set.is_empty() {
+                let next_dfa_state = if let Some(&existing) = state_sets_to_dfa_state.get(&next_set) {
+                    existing
+                } else {
+                    let new_state = next_dfa_state;
+                    next_dfa_state += 1;
+                    state_sets_to_dfa_state.insert(next_set.clone(), new_state);
+                    queue.push_back(next_set.clone());
+                    new_state
+                };
+
+                dfa_transitions.insert((current_dfa_state, symbol), next_dfa_state);
+            }
+        }
+    }
+
+    // Normalize to start from state 0
+    normalize_dfa_states(dfa_transitions, dfa_accepting_states)
+}
+```
+
+### Normalizing DFA States
+
+Normalization remaps states to ensure the DFA starts from state 0. This includes:
+
+- Identifying the smallest state number and reassigning it as the new start state.
+- Creating a consistent mapping for all states and adjusting transitions accordingly.
+
+Here is the normalization functionality:
+
+```rust
+fn normalize_dfa_states(
+    transitions: HashMap<(u32, char), u32>,
+    accepting_states: HashSet<u32>,
+) -> GlushkovDfa {
+    if transitions.is_empty() && accepting_states.is_empty() {
+        return GlushkovDfa {
+            transitions,
+            accepting_states,
+        };
+    }
+
+    // Find all states
+    let mut all_states = HashSet::new();
+    for &(from, _) in transitions.keys() {
+        all_states.insert(from);
+    }
+    for &to in transitions.values() {
+        all_states.insert(to);
+    }
+    all_states.extend(&accepting_states);
+
+    if all_states.is_empty() {
+        return GlushkovDfa {
+            transitions,
+            accepting_states,
+        };
+    }
+
+    // Create mapping with 0 as start state
+    let start_state = *all_states.iter().min().unwrap();
+    let mut state_mapping = HashMap::new();
+    state_mapping.insert(start_state, 0);
+
+    let mut next_state = 1;
+    for &state in &all_states {
+        if state != start_state {
+            state_mapping.insert(state, next_state);
+            next_state += 1;
+        }
+    }
+
+    // Remap transitions
+    let mut new_transitions = HashMap::new();
+    for ((from, symbol), to) in transitions {
+        let new_from = state_mapping[&from];
+        let new_to = state_mapping[&to];
+        new_transitions.insert((new_from, symbol), new_to);
+    }
+
+    // Remap accepting states
+    let mut new_accepting_states = HashSet::new();
+    for state in accepting_states {
+        new_accepting_states.insert(state_mapping[&state]);
+    }
+
+    GlushkovDfa {
+        transitions: new_transitions,
+        accepting_states: new_accepting_states,
+    }
+}
+```
+
+The Glushkov Construction effectively turns a non-deterministic finite automaton (NFA) with distinct transitions (non-epsilon) into a deterministic finite automaton (DFA).
